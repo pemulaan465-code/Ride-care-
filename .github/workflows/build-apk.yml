@@ -1,0 +1,43 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Siapkan proyek dan foto
+        run: |
+          find_project() { find . -name 'settings.gradle*' -printf '%h\n' | head -n1; }
+          if [ -z "$(find_project)" ]; then
+            for z in *.zip; do
+              [ "$z" = foto_komponen_matic.zip ] || unzip -oq "$z" -d _src
+            done
+          fi
+          DIR="$(find_project)"
+          if [ -z "$DIR" ]; then echo "Source code tidak ditemukan"; exit 1; fi
+          if [ -f foto_komponen_matic.zip ]; then
+            mkdir -p "$DIR/app/src/main/assets"
+            unzip -oq foto_komponen_matic.zip -d "$DIR/app/src/main/assets"
+          fi
+          echo "DIR=$DIR" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          cd "$DIR"
+          if [ -f gradlew ]; then bash gradlew assembleDebug; else gradle assembleDebug; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RideCare-AI-APK
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/*.apk
